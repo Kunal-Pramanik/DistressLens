@@ -14,7 +14,7 @@
 ![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?logo=vercel&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-5%20passing-brightgreen)
 
-**[🌐 Live Dashboard](https://YOUR-VERCEL-URL.vercel.app)** &nbsp;·&nbsp;
+**[🌐 Live Dashboard](https://distresslens-web.vercel.app)** &nbsp;·&nbsp;
 **[🏆 Results](#-results)** &nbsp;·&nbsp;
 **[🔬 Method](#-method)** &nbsp;·&nbsp;
 **[🚀 Quick Start](#-getting-started)**
