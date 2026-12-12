@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DistressLens | Explainable corporate bankruptcy risk</title>
+  <meta name="description" content="Predicts company bankruptcy risk from financial ratios with leak-free evaluation, a cost-based decision threshold and per-company explanations.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23257de0'/><path d='M7 9l6 6 4-4 8 10' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/><path d='M20 21h5v-5' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#257de0"/><path d="M7 9l6 6 4-4 8 10" stroke="white" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 21h5v-5" stroke="white" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div>
+          <div class="name">DistressLens</div>
+          <div class="tag">Explainable corporate bankruptcy risk · imbalance-aware · cost-based</div>
+        </div>
+      </div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="kpis" id="kpis"></section>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="overview" class="active">Overview</button>
+      <button role="tab" data-tab="threshold">Threshold explorer</button>
+      <button role="tab" data-tab="models">Model comparison</button>
+      <button role="tab" data-tab="explain">Explain a company</button>
+      <button role="tab" data-tab="data">Data</button>
+      <button role="tab" data-tab="about">Method</button>
+    </nav>
+
+    <!-- OVERVIEW -->
+    <section class="panel active" id="tab-overview">
+      <div class="story" id="story"></div>
+      <div class="grid2">
+        <div class="card"><div class="card-h">v1: Random Forest, default 0.5 threshold <span class="sub">held-out test set</span></div><div id="cm-v1"></div><div id="cm-v1-s" class="note"></div></div>
+        <div class="card"><div class="card-h" id="cm-v2-h">v2</div><div id="cm-v2"></div><div id="cm-v2-s" class="note"></div></div>
+      </div>
+      <div class="card"><div class="card-h">What drives bankruptcy risk <span class="sub">share of mean |SHAP|, test set, %</span></div><div id="imp-chart" class="chart tall"></div></div>
+    </section>
+
+    <!-- THRESHOLD -->
+    <section class="panel" id="tab-threshold">
+      <p class="note">Every company gets a risk score. The threshold decides who is flagged for review. Lower it and you catch more bankruptcies but raise more false alarms. Move the slider: everything below is recomputed live on the held-out test set.</p>
+      <div class="card">
+        <div class="slider-row">
+          <label>Threshold <b id="thr-v"></b></label>
+          <input type="range" id="thr" min="0.01" max="0.99" step="0.01">
+          <label>Cost of a missed bankruptcy vs a false alarm <input type="number" id="ratio" min="1" max="100" step="1"> : 1</label>
+          <button class="btn" id="thr-reset">Reset to chosen</button>
+        </div>
+        <div class="stats" id="thr-stats"></div>
+        <div class="grid2">
+          <div><div class="card-h">Confusion matrix</div><div id="cm-live"></div></div>
+          <div><div class="card-h">Expected cost by threshold <span class="sub">test set, at the cost ratio above</span></div><div id="cost-chart" class="chart"></div></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-h">Recall and precision by threshold</div><div id="pr-thr-chart" class="chart"></div></div>
+    </section>
+
+    <!-- MODELS -->
+    <section class="panel" id="tab-models">
+      <div class="card"><div class="card-h">Candidates <span class="sub">chosen by 5-fold cross-validated PR-AUC on the training set; test set used once</span></div><div id="cmp-table"></div></div>
+      <div class="card"><div class="card-h">Precision–recall curves <span class="sub">held-out test set</span></div><div id="pr-chart" class="chart tall"></div></div>
+      <p class="note">Two lessons: the <b>threshold</b> matters more than the algorithm (v1's own Random Forest catches far more bankruptcies once its threshold is set by cost), and <b>accuracy is the wrong metric</b> at 3% prevalence. Ranking quality is compared with PR-AUC.</p>
+    </section>
+
+    <!-- EXPLAIN -->
+    <section class="panel" id="tab-explain">
+      <div class="controls">
+        <label>Show <select id="filt">
+          <option value="flagged">Flagged by the model</option>
+          <option value="bankrupt">Actually went bankrupt</option>
+          <option value="missed">Missed bankruptcies</option>
+          <option value="false">False alarms</option>
+          <option value="all">All test companies</option>
+        </select></label>
+        <span class="hint" id="filt-n"></span>
+      </div>
+      <div class="grid2 leads">
+        <div class="card"><div class="card-h">Companies <span class="sub">sorted by risk score</span></div><div id="co-table" class="scroll"></div></div>
+        <div class="card"><div class="card-h" id="co-title">Company</div><div id="co-chart" class="chart tall"></div><div class="facts" id="co-facts"></div></div>
+      </div>
+      <p class="note">Bars are SHAP contributions in log-odds: orange pushed this company's risk up, blue pulled it down, relative to an average company. They are exact for tree models and add up to the model's score. Risk scores rank firms; because of class weighting they are not calibrated probabilities.</p>
+    </section>
+
+    <!-- DATA -->
+    <section class="panel" id="tab-data">
+      <div class="grid2">
+        <div class="card"><div class="card-h">Class balance</div><div id="bal-chart" class="chart"></div></div>
+        <div class="card"><div class="card-h">Data audit</div><div id="audit"></div></div>
+      </div>
+      <div class="card"><div class="card-h">Mixed-scale columns <span class="sub">cells above 10⁶ in columns that are otherwise ratios in [0, 1]</span></div><div id="mixed"></div></div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="panel" id="tab-about">
+      <div class="card prose">
+        <h3>The problem with v1</h3>
+        <p>v1 reported 97% accuracy. But only about 3% of firms go bankrupt, so a model that never predicts bankruptcy is already 96.8% accurate. On the held-out test set, v1 caught only a small share of the firms that actually failed. It also chose features using the whole dataset (including the test rows), and the model that was saved was not the model that was evaluated.</p>
+        <h3>Evaluation protocol in v2</h3>
+        <p>1. Stratified 80/20 split; the test set is untouched until the end. 2. Four candidates (v1's Random Forest, a class-balanced Random Forest, a regularised logistic regression on quantile-transformed ratios, and LightGBM with class weighting) are compared by 5-fold stratified cross-validation on the training set using <b>PR-AUC</b>. 3. The decision threshold is chosen on the out-of-fold predictions to minimise expected cost. 4. The chosen model is refitted on the training set, scored once on the test set, and that exact model is saved.</p>
+        <h3>Why a cost-based threshold</h3>
+        <p>Missing a company that goes bankrupt (a credit loss) costs far more than reviewing a healthy one. With a 10:1 cost ratio, the best threshold is well below 0.5. The ratio is a business assumption: change it in the Threshold explorer.</p>
+        <h3>Explanations</h3>
+        <p>Per-company SHAP values from LightGBM's built-in TreeSHAP show which financial ratios raised or lowered each firm's risk.</p>
+        <p class="note">Data: Taiwan Economic Journal, 1999–2009, via the UCI Machine Learning Repository (Taiwanese Bankruptcy Prediction, id 572). Python · scikit-learn · LightGBM · Plotly.js. Static site: the pipeline exports JSON, this page reads it.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap foot">DistressLens · built by Kunal Pramanik · <a href="https://github.com/Kunal-Pramanik/Bankruptcy_Predictor">GitHub</a></footer>
+</body>
+</html>

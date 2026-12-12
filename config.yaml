@@ -1,0 +1,21 @@
+# Bankruptcy Predictor v2 configuration
+data:
+  file: data/taiwanese_bankruptcy.csv
+  target: "Bankrupt?"
+  test_size: 0.20          # held-out test set, never used for model or threshold choice
+  seed: 42
+
+cv:
+  folds: 5                 # stratified K-fold on the training set
+
+cost:
+  # Relative cost of the two mistakes. Missing a company that goes bankrupt
+  # (credit loss) is assumed 10x as costly as a false alarm (an analyst review).
+  missed_bankruptcy: 10
+  false_alarm: 1
+
+paths:
+  model: models/model.joblib
+  model_card: models/model_card.json
+  outputs: outputs
+  web_data: web/data
